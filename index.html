@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영어 단어 잡기 게임</title>
+    <style>
+        /* 도트 스타일 폰트 */
+        @font-face {
+            font-family: 'PixelFont';
+            /* 무료 픽셀 폰트 (DungGeunMo) */
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2102_01@1.0/DungGeunMo.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        body {
+            font-family: 'PixelFont', 'Courier New', Courier, monospace;
+            background-color: #000020; /* 아주 어두운 남색 */
+            color: #FFFFFF;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 90vw;
+            height: 85vh;
+            max-width: 500px;
+            max-height: 700px;
+            background-color: #0a0a30; /* 밤하늘 색 */
+            border: 4px solid #FFFFFF;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 15px #FFFF88;
+        }
+
+        /* UI (점수, 시간, 최고점수) */
+        .game-ui {
+            position: absolute;
+            top: 10px;
+            font-size: 1.2rem;
+            background-color: #FFFFFF;
+            color: #0a0a30;
+            padding: 5px 10px;
+            border-radius: 5px;
+            border: 2px solid #0a0a30;
+            font-weight: bold;
+            z-index: 10;
+            display: none; /* 게임 시작 전 숨김 */
+        }
+        #scoreboard { left: 10px; }
+        #timer { right: 10px; }
+        #high-score {
+            top: 45px;
+            left: 10px;
+            background-color: #FFFF88;
+            font-size: 0.9rem;
+        }
+
+        /* --- 1. 카테고리 선택 화면 --- */
+        #category-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 80%;
+        }
+        #category-screen h2 {
+            font-size: 1.8rem;
+            color: #FFFF88;
+            text-shadow: 2px 2px #000;
+            margin-bottom: 20px;
+        }
+        .category-btn {
+            font-family: 'PixelFont', 'Courier New', monospace;
+            font-size: 1.3rem;
+            padding: 10px 20px;
+            background-color: #FFFF88;
+            color: #0a0a30;
+            border: 4px solid #FFFFFF;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 5px #AAAA00;
+            font-weight: bold;
+            transition: all 0.1s;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        .category-btn:active {
+            box-shadow: 0 2px #AAAA00;
+            transform: translateY(3px);
+        }
+
+        /* --- 2. 게임 오버 화면 --- */
+        #game-over-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            display: none; /* 평소엔 숨김 */
+            flex-direction: column;
+            align-items: center;
+            background-color: rgba(0, 0, 20, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            border: 4px solid #FFFFFF;
+        }
+        #game-over-screen h2 {
+            font-size: 2rem;
+            color: #FF6B6B;
+            margin: 0;
+        }
+        #final-score {
+            font-size: 1.5rem;
+            color: #FFFFFF;
+            margin: 10px 0 20px 0;
+        }
+        #restart-button { /* .category-btn 스타일 재활용 */
+            font-family: 'PixelFont', 'Courier New', monospace;
+            font-size: 1.3rem;
+            padding: 10px 20px;
+            background-color: #88FF88; /* 다시하기 버튼은 초록색 */
+            color: #0a0a30;
+            border: 4px solid #FFFFFF;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 5px #44AA44;
+            font-weight: bold;
+            transition: all 0.1s;
+        }
+        #restart-button:active {
+            box-shadow: 0 2px #44AA44;
+            transform: translateY(3px);
+        }
+
+
+        /* --- 3. 떨어지는 단어 (아이템) --- */
+        .item {
+            position: absolute;
+            font-size: 1.2rem; /* 단어가 길 수 있으므로 폰트 크기 조정 */
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s ease-out;
+            text-shadow: 0 0 5px #000000;
+            padding: 3px 6px;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            border: 2px solid #FFFFFF;
+        }
+        .item:active {
+            transform: scale(1.2);
+        }
+
+        /* 단어 종류별 스타일 */
+        .item.correct {
+            color: #88FF88; /* 정답 (초록) */
+            border-color: #88FF88;
+        }
+        .item.incorrect {
+            color: #FF8888; /* 오답 (붉은) */
+            border-color: #FF8888;
+        }
+
+        /* 팝업 메시지 (사용 안 함, 숨김) */
+        #message-popup { display: none; }
+
+        /* 점수 획득 시 떠오르는 텍스트 */
+        .floating-score {
+            position: absolute;
+            font-size: 1.2rem;
+            font-weight: bold;
+            pointer-events: none;
+            animation: float-up 1s forwards;
+            z-index: 50;
+        }
+        .floating-score.plus { color: #88FF88; } /* 득점 */
+        .floating-score.minus { color: #FF8888; } /* 감점 */
+
+        @keyframes float-up {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-30px); opacity: 0; }
+        }
+
+        /* 클릭 시 터지는 파티클 효과 */
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background-color: #FFFF88;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 40;
+            /* 애니메이션은 JS에서 동적 할당 */
+        }
+
+        /* 배경에 반짝이는 작은 별 */
+        .bg-star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background-color: #FFFFFF;
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: twinkle 5s infinite;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.7; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 상단 UI -->
+        <div id="scoreboard" class="game-ui">Score: 0</div>
+        <div id="timer" class="game-ui" style="display: none;">Time: 20</div>
+        <div id="high-score" class="game-ui">High Score: 0</div>
+
+        <!-- 카테고리 선택 화면 -->
+        <div id="category-screen">
+            <h2>Choose a Category</h2>
+            <button class="category-btn" data-category="animal">Animal (동물)</button>
+            <button class="category-btn" data-category="fruit">Fruit (과일)</button>
+            <button class="category-btn" data-category="vehicle">Vehicle (탈것)</button>
+            <button class="category-btn" data-category="food">Food (음식)</button>
+            <button class="category-btn" data-category="clothes">Clothes (옷)</button>
+        </div>
+
+        <!-- 게임 오버 화면 -->
+        <div id="game-over-screen">
+            <h2>Game Over!</h2>
+            <h3 id="final-score">Final Score: 0</h3>
+            <button id="restart-button">Play Again?</button>
+        </div>
+
+        <!-- 팝업 메시지 (숨김) -->
+        <div id="message-popup"></div>
+    </div>
+
+    <script>
+        // --- 1. DOM Elements ---
+        const gameContainer = document.getElementById('game-container');
+        const scoreboard = document.getElementById('scoreboard');
+        const timerDisplay = document.getElementById('timer');
+        const highScoreDisplay = document.getElementById('high-score');
+        const allGameUI = document.querySelectorAll('.game-ui');
+
+        // 스크린
+        const categoryScreen = document.getElementById('category-screen');
+        const categoryButtons = document.querySelectorAll('.category-btn');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const restartButton = document.getElementById('restart-button');
+        
+        // --- 2. Word Data (중학교 이하 레벨) ---
+        const wordCategories = {
+            animal: ["dog", "cat", "bird", "fish", "bear", "lion", "tiger", "horse", "cow", "pig", "sheep", "monkey", "elephant", "frog", "snake"],
+            fruit: ["apple", "banana", "orange", "grape", "kiwi", "melon", "peach", "pear", "berry", "lemon", "lime", "mango", "cherry", "plum", "fig"],
+            vehicle: ["car", "bus", "truck", "train", "boat", "ship", "plane", "bike", "taxi", "van", "subway", "rocket", "motorcycle", "scooter", "jeep"],
+            food: ["bread", "milk", "cheese", "rice", "noodle", "pizza", "burger", "soup", "salad", "cake", "cookie", "egg", "meat", "fish", "juice"],
+            clothes: ["shirt", "pants", "shoes", "socks", "hat", "coat", "jacket", "dress", "skirt", "glove", "scarf", "shorts", "jeans", "sweater", "boot"]
+        };
+        const allCategoryKeys = Object.keys(wordCategories);
+
+        // --- 3. Game State ---
+        let score = 0;
+        let time = 20;
+        let gameActive = false;
+        let timerInterval = null;
+        let wordInterval = null;
+        let animationFrameId = null;
+        let items = []; // 모든 단어 관리
+        let highScore = 0;
+        let selectedCategory = '';
+
+        // Difficulty Settings
+        let itemCreationInterval = 800; // 단어 생성 주기 (ms) - 1000ms에서 800ms로 수정
+        let baseSpeed = 2.0; // 단어 기본 속도 - 1.5에서 2.0으로 수정
+
+        // Web Audio API
+        let audioContext;
+
+        // --- 4. Audio Functions ---
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        
+        function playSound(frequency, type, duration) {
+            if (!audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.type = type;
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // --- 5. UI & High Score Functions ---
+        function createBackgroundStars() {
+            for (let i = 0; i < 20; i++) {
+                const star = document.createElement('div');
+                star.classList.add('bg-star');
+                star.style.left = `${Math.random() * 100}%`;
+                star.style.top = `${Math.random() * 100}%`;
+                star.style.animationDelay = `${Math.random() * 5}s`;
+                gameContainer.appendChild(star);
+            }
+        }
+
+        function loadHighScore() {
+            highScore = localStorage.getItem('wordCatcherHighScore') || 0;
+            highScoreDisplay.textContent = `High Score: ${highScore}`;
+        }
+
+        function updateHighScore() {
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('wordCatcherHighScore', highScore);
+                highScoreDisplay.textContent = `High Score: ${highScore}`;
+            }
+        }
+
+        // --- 6. Game Flow Functions ---
+
+        /**
+         * 6-1. 카테고리 선택 화면 표시
+         */
+        function showCategoryScreen() {
+            categoryScreen.style.display = 'flex';
+            gameOverScreen.style.display = 'none';
+            allGameUI.forEach(ui => ui.style.display = 'none');
+            highScoreDisplay.style.display = 'block'; // 최고점수는 항상 표시
+        }
+
+        /**
+         * 6-2. 카테고리 선택 시
+         */
+        function selectCategory(event) {
+            selectedCategory = event.target.dataset.category;
+            if (!selectedCategory) return;
+            
+            initAudio(); // 첫 사용자 클릭 시 오디오 초기화
+            
+            categoryScreen.style.display = 'none';
+            allGameUI.forEach(ui => ui.style.display = 'block'); // 게임 UI 표시
+            
+            startGame();
+        }
+
+        /**
+         * 6-3. 게임 시작
+         */
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            time = 20;
+            items = [];
+
+            // UI Reset
+            scoreboard.textContent = `Score: ${score}`;
+            timerDisplay.textContent = `Time: ${time}`;
+
+            // 타이머 시작
+            timerInterval = setInterval(() => {
+                time--;
+                timerDisplay.textContent = `Time: ${time}`;
+
+                if (time <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            // 단어 생성 시작
+            wordInterval = setInterval(createWord, itemCreationInterval);
+
+            // 애니메이션 루프 시작
+            gameLoop();
+        }
+
+        /**
+         * 6-4. 게임 종료
+         */
+        function endGame() {
+            gameActive = false;
+
+            // 모든 인터벌 및 애니메이션 정지
+            clearInterval(timerInterval);
+            clearInterval(wordInterval);
+            cancelAnimationFrame(animationFrameId);
+
+            // 남은 아이템 모두 제거
+            items.forEach(item => item.element.remove());
+            items = [];
+
+            // 최고 점수 업데이트
+            updateHighScore();
+
+            // 게임 오버 화면 표시
+            allGameUI.forEach(ui => ui.style.display = 'none'); // 게임 UI 숨김
+            gameOverScreen.style.display = 'flex';
+            finalScoreDisplay.textContent = `Final Score: ${score}`;
+        }
+
+        // --- 7. Game Logic Functions ---
+
+        /**
+         * 7-1. 랜덤하게 단어 생성
+         */
+        function createWord() {
+            if (!gameActive) return;
+
+            // 70% 확률로 정답 단어, 30% 확률로 오답 단어
+            const isCorrect = Math.random() < 0.7;
+            let wordCategoryKey;
+            let points;
+            let className;
+            let soundFreq, soundType, color;
+
+            if (isCorrect) {
+                wordCategoryKey = selectedCategory;
+                points = 1;
+                className = 'correct';
+                soundFreq = 523; // '도'
+                soundType = 'sine';
+                color = '#88FF88';
+            } else {
+                // 선택된 카테고리를 제외한 나머지 카테고리 중 랜덤 선택
+                const otherCategories = allCategoryKeys.filter(c => c !== selectedCategory);
+                wordCategoryKey = otherCategories[Math.floor(Math.random() * otherCategories.length)];
+                points = -1;
+                className = 'incorrect';
+                soundFreq = 150; // 낮은 붐 소리
+                soundType = 'square';
+                color = '#FF8888';
+            }
+
+            // 선택된 카테고리에서 랜덤 단어 추출
+            const wordList = wordCategories[wordCategoryKey];
+            const textContent = wordList[Math.floor(Math.random() * wordList.length)];
+
+            const item = document.createElement('div');
+            item.classList.add('item', className);
+            item.textContent = textContent;
+
+            const containerWidth = gameContainer.clientWidth;
+            const itemWidth = textContent.length * 10; // 대략적인 너비
+            item.style.left = `${Math.random() * (containerWidth - itemWidth - 10)}px`; // 여백
+            item.style.top = '0px';
+
+            const speed = (Math.random() * 1 + baseSpeed);
+
+            // 클릭 이벤트 (데이터 전달)
+            item.addEventListener('click', () => catchWord(item, points, soundFreq, soundType, color));
+
+            gameContainer.appendChild(item);
+            items.push({ element: item, top: 0, speed: speed });
+        }
+
+        /**
+         * 7-2. 단어 클릭 (캐치)
+         */
+        function catchWord(element, points, soundFreq, soundType, color) {
+            if (!gameActive) return;
+
+            // 1. 점수 업데이트
+            score += points;
+            if (score < 0) score = 0; // 0점 미만 방지
+            scoreboard.textContent = `Score: ${score}`;
+
+            // 2. 사운드 재생
+            playSound(soundFreq, soundType, 0.2);
+
+            // 3. 시각 효과 (파티클, 점수 팝업)
+            const itemRect = element.getBoundingClientRect();
+            const containerRect = gameContainer.getBoundingClientRect();
+            const x = itemRect.left - containerRect.left + itemRect.width / 2;
+            const y = itemRect.top - containerRect.top + itemRect.height / 2;
+
+            createParticleEffect(x, y, color);
+            showFloatingScore(x, y, points);
+
+            // 4. 아이템 제거
+            element.remove();
+            items = items.filter(i => i.element !== element);
+        }
+
+        /**
+         * 7-3. 파티클 효과 생성
+         */
+        function createParticleEffect(x, y, color) {
+            for (let i = 0; i < 10; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                particle.style.backgroundColor = color || '#FFFF88';
+
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 4 + 2;
+                const vx = Math.cos(angle) * velocity;
+                const vy = Math.sin(angle) * velocity;
+
+                particle.style.setProperty('--vx', `${vx * 20}px`);
+                particle.style.setProperty('--vy', `${vy * 20}px`);
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+
+                const keyframes = `
+                    @keyframes burst-${Date.now()}-${i} {
+                        0% { transform: translate(0, 0); opacity: 1; }
+                        100% { transform: translate(var(--vx), var(--vy)); opacity: 0; }
+                    }
+                `;
+                let styleSheet = document.getElementById('dynamic-styles');
+                if (!styleSheet) {
+                    styleSheet = document.createElement('style');
+                    styleSheet.id = 'dynamic-styles';
+                    document.head.appendChild(styleSheet);
+                }
+                // 스타일 시트가 너무 커지는 것을 방지하기 위해 0.6초마다 초기화 (간단한 방식)
+                setTimeout(() => { styleSheet.innerHTML = ""; }, 600);
+                styleSheet.innerHTML += keyframes;
+                
+                particle.style.animation = `burst-${Date.now()}-${i} 0.6s ease-out forwards`;
+                
+                gameContainer.appendChild(particle);
+
+                setTimeout(() => { particle.remove(); }, 600);
+            }
+        }
+
+        /**
+         * 7-4. 떠오르는 점수 표시
+         */
+        function showFloatingScore(x, y, points) {
+            const scoreText = document.createElement('div');
+            scoreText.classList.add('floating-score');
+            
+            if (points > 0) {
+                scoreText.textContent = `+${points}`;
+                scoreText.classList.add('plus');
+            } else {
+                scoreText.textContent = `${points}`;
+                scoreText.classList.add('minus');
+            }
+            scoreText.style.left = `${x - 10}px`;
+            scoreText.style.top = `${y - 10}px`;
+            gameContainer.appendChild(scoreText);
+            setTimeout(() => { scoreText.remove(); }, 1000);
+        }
+
+        /**
+         * 7-5. 게임 애니메이션 루프
+         */
+        function gameLoop() {
+            if (!gameActive) return;
+
+            const containerHeight = gameContainer.clientHeight;
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                item.top += item.speed;
+                item.element.style.top = `${item.top}px`;
+
+                if (item.top > containerHeight) {
+                    item.element.remove();
+                    items.splice(i, 1);
+                }
+            }
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- 8. Initial Setup ---
+        window.onload = () => {
+            loadHighScore();
+            createBackgroundStars();
+            showCategoryScreen(); // 처음 시작은 카테고리 선택
+            
+            // 이벤트 리스너 등록
+            categoryButtons.forEach(button => {
+                button.addEventListener('click', selectCategory);
+            });
+            restartButton.addEventListener('click', showCategoryScreen);
+        };
+
+    </script>
+</body>
+</html>
+
+
